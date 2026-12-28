@@ -65,11 +65,38 @@ sv status tailscaled    # run: tailscaled: (pid ..., ...)
 tailscaled-log          # daemon log
 ```
 
-**Boot autostart (Termux:Boot):** termux-services only starts when a login
-shell runs. With the Termux:Boot app, this device's
-`~/.termux/boot/start-services` starts `tailscaled` and `sshd` on every boot
-(wake lock included). Open the Termux:Boot app once after installing so Android
-registers it.
+**Boot autostart** — Open Termux:Boot once after installing. On this device,
+`~/.termux/boot/01-services` takes a wake lock and sources `$PREFIX/etc/profile`.
+That starts termux-services and its enabled services, including the watchdog.
+Keep an existing working boot script. The example in `boot/` also starts
+termux-services.
+
+## Automatic recovery after Wi-Fi changes
+
+The upstream quick install above only installs Tailscale. From this checkout,
+run `./install-watchdog.sh` to add recovery to an existing Termux service.
+The full `./install.sh` includes this step. Both require termux-services,
+curl and Termux Python 3.13+ with timerfd support. Install missing dependencies
+with `pkg install termux-services curl python` and open a new login shell.
+
+The watchdog checks local status once a minute. Its timer counts time asleep,
+so an overdue check can run when Android wakes. It cannot wake a sleeping phone
+or run while Android has stopped Termux.
+
+After two offline readings from the same running daemon, the watchdog checks
+HTTPS access to Tailscale and confirms the daemon is still offline. It then
+sends TERM through runit, which restarts the enabled daemon. It waits for an
+online reading before allowing another restart. Stopped, disabled and logged-out
+sessions are left alone.
+
+```sh
+sv status tailscale-watchdog
+tail "$PREFIX/var/log/sv/tailscale-watchdog/current"
+sv-disable tailscale-watchdog  # stop recovery and disable autostart
+sv-enable tailscale-watchdog   # re-enable it
+```
+
+Run `python3 -B -m unittest -v` from this checkout to test the recovery rules.
 
 ## Use — iPhone (Termius)
 
@@ -98,7 +125,9 @@ still has `https://…open­tunnel.xyz` addresses on record if ever needed again
 ```
 README.md            this file
 install.sh           one-time setup replicating the steps above
-boot/start-services  copy of ~/.termux/boot/start-services for reference
+boot/start-services  example Termux:Boot script
+install-watchdog.sh  install or update recovery independently
+watchdog.py          supervised network recovery service
 ```
 
 ## Known limits

@@ -23,7 +23,10 @@ sv status tailscaled || { sv enable tailscaled 2>/dev/null || true; sv up tailsc
 # 4. sshd (must run for anything to SSH into)
 sv status sshd || sv up sshd
 
-# 5. login hint
+# 5. recover after missed network changes
+"$(dirname "$0")/install-watchdog.sh"
+
+# 6. login hint
 {
   if tailscale status >/dev/null 2>&1; then
     echo "Logged in. Give this IP to your other devices:"
